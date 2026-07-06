@@ -1,105 +1,115 @@
-import * as Location from 'expo-location';
+import Constants from 'expo-constants';
 
-import type { SelectedLocation } from '@/types/location';
-
-const API_KEY = process.env.EXPO_PUBLIC_GOOGLE_MAPS_API_KEY;
+// Reuses the same Google Maps API key already configured in app.json.
+// Make sure the "Places API" (and "Geocoding API") are ENABLED for this
+// key in Google Cloud Console — the Maps SDK key alone won't work for
+// autocomplete/search, it only renders map tiles.
+const API_KEY =
+  Constants.expoConfig?.ios?.config?.googleMapsApiKey ||
+  Constants.expoConfig?.android?.config?.googleMaps?.apiKey ||
+  '';
 
 export type PlaceSuggestion = {
   placeId: string;
   description: string;
 };
 
-export function hasGoogleMapsKey() {
-  return Boolean(API_KEY?.trim());
+export type ResolvedPlace = {
+  address: string;
+  latitude: number;
+  longitude: number;
+};
+
+/**
+ * Live autocomplete suggestions as the user types.
+ */
+export async function fetchPlaceSuggestions(
+  query: string,
+  options?: { latitude?: number; longitude?: number }
+): Promise<PlaceSuggestion[]> {
+  if (!query.trim() || !API_KEY) return [];
+
+  const params = new URLSearchParams({
+    input: query,
+    key: API_KEY,
+    types: 'geocode',
+  });
+
+  if (options?.latitude && options?.longitude) {
+    params.set('location', `${options.latitude},${options.longitude}`);
+    params.set('radius', '50000');
+  }
+
+  const res = await fetch(
+    `https://maps.googleapis.com/maps/api/place/autocomplete/json?${params.toString()}`
+  );
+  const json = await res.json();
+
+  if (json.status !== 'OK' && json.status !== 'ZERO_RESULTS') {
+    console.warn('Places Autocomplete error:', json.status, json.error_message);
+    return [];
+  }
+
+  return (json.predictions ?? []).map((p: any) => ({
+    placeId: p.place_id,
+    description: p.description,
+  }));
 }
 
-export async function searchPlaceSuggestions(query: string): Promise<PlaceSuggestion[]> {
-  const trimmed = query.trim();
-  if (!trimmed) return [];
+/**
+ * Resolve a selected suggestion (placeId) into a real address + coordinates.
+ */
+export async function resolvePlaceDetails(placeId: string): Promise<ResolvedPlace | null> {
+  if (!API_KEY) return null;
 
-  if (hasGoogleMapsKey()) {
-    const url = `https://maps.googleapis.com/maps/api/place/autocomplete/json?input=${encodeURIComponent(trimmed)}&key=${API_KEY}`;
-    const response = await fetch(url);
-    const data = await response.json();
-    if (data.status !== 'OK' && data.status !== 'ZERO_RESULTS') return [];
-    return (data.predictions ?? []).map((item: { place_id: string; description: string }) => ({
-      placeId: item.place_id,
-      description: item.description,
-    }));
+  const params = new URLSearchParams({
+    place_id: placeId,
+    key: API_KEY,
+    fields: 'formatted_address,geometry',
+  });
+
+  const res = await fetch(
+    `https://maps.googleapis.com/maps/api/place/details/json?${params.toString()}`
+  );
+  const json = await res.json();
+
+  if (json.status !== 'OK') {
+    console.warn('Place Details error:', json.status, json.error_message);
+    return null;
   }
 
-  const geocoded = await Location.geocodeAsync(trimmed);
-  const suggestions: PlaceSuggestion[] = [];
-  for (const [index, item] of geocoded.slice(0, 5).entries()) {
-    const description = await reverseGeocodeCoordinates(item.latitude, item.longitude);
-    suggestions.push({
-      placeId: `geo-${index}-${item.latitude}-${item.longitude}`,
-      description,
-    });
-  }
-  return suggestions;
-}
+  const { formatted_address, geometry } = json.result;
 
-export async function resolvePlaceSuggestion(suggestion: PlaceSuggestion): Promise<SelectedLocation | null> {
-  if (suggestion.placeId.startsWith('geo-')) {
-    const parts = suggestion.placeId.split('-');
-    const latitude = Number(parts[2]);
-    const longitude = Number(parts[3]);
-    if (!Number.isNaN(latitude) && !Number.isNaN(longitude)) {
-      return {
-        address: suggestion.description,
-        latitude,
-        longitude,
-        placeId: suggestion.placeId,
-      };
-    }
-  }
-
-  if (hasGoogleMapsKey() && !suggestion.placeId.startsWith('geo-')) {
-    const url = `https://maps.googleapis.com/maps/api/place/details/json?place_id=${suggestion.placeId}&fields=geometry,formatted_address&key=${API_KEY}`;
-    const response = await fetch(url);
-    const data = await response.json();
-    const result = data.result;
-    if (!result?.geometry?.location) return null;
-    return {
-      address: result.formatted_address ?? suggestion.description,
-      latitude: result.geometry.location.lat,
-      longitude: result.geometry.location.lng,
-      placeId: suggestion.placeId,
-    };
-  }
-
-  const geocoded = await Location.geocodeAsync(suggestion.description);
-  const first = geocoded[0];
-  if (!first) return null;
   return {
-    address: suggestion.description,
-    latitude: first.latitude,
-    longitude: first.longitude,
+    address: formatted_address,
+    latitude: geometry.location.lat,
+    longitude: geometry.location.lng,
   };
 }
 
-export async function reverseGeocodeCoordinates(latitude: number, longitude: number): Promise<string> {
-  if (hasGoogleMapsKey()) {
-    const url = `https://maps.googleapis.com/maps/api/geocode/json?latlng=${latitude},${longitude}&key=${API_KEY}`;
-    const response = await fetch(url);
-    const data = await response.json();
-    const address = data.results?.[0]?.formatted_address;
-    if (address) return address;
+/**
+ * Reverse-geocode raw coordinates (e.g. from device GPS) into a readable address.
+ */
+export async function reverseGeocode(
+  latitude: number,
+  longitude: number
+): Promise<string | null> {
+  if (!API_KEY) return null;
+
+  const params = new URLSearchParams({
+    latlng: `${latitude},${longitude}`,
+    key: API_KEY,
+  });
+
+  const res = await fetch(
+    `https://maps.googleapis.com/maps/api/geocode/json?${params.toString()}`
+  );
+  const json = await res.json();
+
+  if (json.status !== 'OK' || !json.results?.length) {
+    console.warn('Reverse geocode error:', json.status, json.error_message);
+    return null;
   }
 
-  const results = await Location.reverseGeocodeAsync({ latitude, longitude });
-  const first = results[0];
-  if (!first) return `${latitude.toFixed(4)}, ${longitude.toFixed(4)}`;
-  return [
-    first.name,
-    first.street,
-    first.streetNumber,
-    first.district,
-    first.city,
-    first.region,
-    first.postalCode,
-  ]
-    .filter(Boolean)
-    .join(', ');
+  return json.results[0].formatted_address;
 }

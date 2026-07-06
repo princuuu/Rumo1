@@ -59,6 +59,11 @@ const initial: RoommateForm = {
   amenities: [],
 };
 
+// NOTE: 'budget' intentionally removed — there's no OptionSection rendered
+// for it in this form, so it could never be filled. Having it listed here
+// as required meant progress could never reach 100% (capped at 95%) and
+// validate() always blocked publish, silently. Add it back only once a
+// corresponding OptionSection (or input) exists in the JSX below.
 const requiredSingles: (keyof RoommateForm)[] = [
   'adType',
   'genderPreference',
@@ -73,7 +78,6 @@ const requiredSingles: (keyof RoommateForm)[] = [
   'guests',
   'cleanliness',
   'socialVibe',
-  'budget',
   'moveIn',
   'stayDuration',
   'roomType',
@@ -104,7 +108,7 @@ export default function PostRoommateScreen() {
     if (form.photos.length === 0) next.photos = 'Add at least one photo';
     if (form.title.trim().length < 6) next.title = 'Add a clear title (min 6 characters)';
     requiredSingles.forEach((key) => {
-      if (!form[key]) next[key] = 'Please select an option';
+      if (!form[key]) next[key as keyof RoommateForm] = 'Please select an option';
     });
     if (form.amenities.length === 0) next.amenities = 'Select must-have amenities';
     setErrors(next);
@@ -116,9 +120,11 @@ export default function PostRoommateScreen() {
     
     try {
       const { data: { user } } = await supabase.auth.getUser();
+      console.log('AUTH USER:', user);   
+
       if (!user) {
         Alert.alert('Error', 'You must be logged in to post an ad.');
-        router.push('/auth/login');
+        router.push('/auth');
         return;
       }
 
@@ -305,15 +311,7 @@ export default function PostRoommateScreen() {
         required
         error={errors.socialVibe}
       />
-      <OptionSection
-        title="Monthly budget"
-        options={roommateFormOptions.budget}
-        value={form.budget}
-        onChange={(v) => setSingle('budget', v as string)}
-        index={sectionIndex++}
-        required
-        error={errors.budget}
-      />
+      
       <OptionSection
         title="Move-in timeline"
         options={roommateFormOptions.moveIn}

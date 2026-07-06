@@ -10,40 +10,55 @@ import { PostAdMenu } from '@/components/post-ad/post-ad-menu';
 import { AnimatedPressable } from '@/components/ui/animated-pressable';
 import { AppTheme } from '@/constants/theme';
 
-type TabConfig = {
-  name: string;
-  label: string;
-  icon: keyof typeof Ionicons.glyphMap;
-  iconFocused: keyof typeof Ionicons.glyphMap;
+// Explicit mapping configurations tied straight to the exact index orders
+const TAB_META: Record<string, { label: string; icon: keyof typeof Ionicons.glyphMap; iconFocused: keyof typeof Ionicons.glyphMap }> = {
+  roommates: { label: 'Roommates', icon: 'people-outline', iconFocused: 'people' },
+  properties: { label: 'Properties', icon: 'home-outline', iconFocused: 'home' },
+  chats: { label: 'Chats', icon: 'chatbubble-outline', iconFocused: 'chatbubble' },
+  profile: { label: 'Profile', icon: 'person-outline', iconFocused: 'person' },
 };
 
-const sideTabs: TabConfig[] = [
-  { name: 'roommates', label: 'Roommates', icon: 'people-outline', iconFocused: 'people' },
-  { name: 'properties', label: 'Properties', icon: 'home-outline', iconFocused: 'home' },
-  { name: 'profile', label: 'Profile', icon: 'person-outline', iconFocused: 'person' },
-];
-
-export function MainTabBar({ state, navigation }: BottomTabBarProps) {
+export function MainTabBar({ state, descriptors }: BottomTabBarProps) {
   const insets = useSafeAreaInsets();
   const [postMenuOpen, setPostMenuOpen] = useState(false);
 
-  const renderTab = (routeName: string, config: TabConfig) => {
-    const routeIndex = state.routes.findIndex((r) => r.name === routeName);
-    if (routeIndex < 0) return null;
+  // Helper template to render tabs safely by their direct position index
+  const renderTabByIndex = (index: number) => {
+    const route = state.routes[index];
+    if (!route) return null;
 
-    const isFocused = state.index === routeIndex;
-    const color = isFocused ? AppTheme.colors.primary : AppTheme.colors.textMuted;
+    const isFocused = state.index === index;
+    const { options } = descriptors[route.key];
+    const meta = TAB_META[route.name] || { label: route.name, icon: 'ellipse-outline', iconFocused: 'ellipse' };
+    const badge = options.tabBarBadge;
 
     return (
       <AnimatedPressable
-        key={routeName}
-        onPress={() => router.push(`/(tabs)/${routeName}`)}
-        className="flex-1 items-center justify-center py-1"
-        haptic>
-        <Ionicons name={isFocused ? config.iconFocused : config.icon} size={24} color={color} />
-        <Text className={`mt-1 text-[11px] font-semibold ${isFocused ? 'text-brand-600' : 'text-slate-400'}`}>
-          {config.label}
+        key={route.key}
+        onPress={() => router.push(`/(tabs)/${route.name}`)}
+        className="flex-1 items-center justify-center py-1 relative"
+        haptic
+      >
+        <Ionicons
+          name={isFocused ? meta.iconFocused : meta.icon}
+          size={24}
+          color={isFocused ? AppTheme.colors.primary : AppTheme.colors.textMuted}
+        />
+
+        <Text
+          className={`mt-1 text-[11px] font-semibold ${
+            isFocused ? 'text-brand-600' : 'text-slate-400'
+          }`}
+        >
+          {meta.label}
         </Text>
+
+        {/* Dynamic Alert Notification Bubble */}
+        {route.name === 'chats' && badge && (
+          <View className="absolute top-0 right-4 min-w-[16px] h-4 bg-rose-500 rounded-full items-center justify-center px-1 shadow-sm border border-white">
+            <Text className="text-white text-[9px] font-black">{badge}</Text>
+          </View>
+        )}
       </AnimatedPressable>
     );
   };
@@ -64,10 +79,13 @@ export function MainTabBar({ state, navigation }: BottomTabBarProps) {
             },
             default: { elevation: 14 },
           }),
-        }}>
-        {renderTab('roommates', sideTabs[0])}
-        {renderTab('properties', sideTabs[1])}
+        }}
+      >
+        {/* Left Hand Buttons (Roommates & Properties) */}
+        {renderTabByIndex(0)}
+        {renderTabByIndex(1)}
 
+        {/* Fixed Center Piece Action Button Container */}
         <View className="mx-1 mb-1 items-center" style={{ width: 88 }}>
           <AnimatedPressable
             onPress={() => setPostMenuOpen(true)}
@@ -78,24 +96,29 @@ export function MainTabBar({ state, navigation }: BottomTabBarProps) {
               marginTop: -28,
               ...AppTheme.shadows?.fab,
             }}
-            haptic>
+            haptic
+          >
             <LinearGradient
               colors={[AppTheme.colors.primary, '#7C3AED']}
               start={{ x: 0, y: 0 }}
               end={{ x: 1, y: 1 }}
-              className="h-full w-full items-center justify-center">
+              className="h-full w-full items-center justify-center"
+            >
               <Ionicons name="add" size={34} color="#fff" />
             </LinearGradient>
           </AnimatedPressable>
-          <Text className="mt-1 text-[11px] font-bold text-brand-600">Post Ad</Text>
+
+          <Text className="mt-1 text-[11px] font-bold text-brand-600">
+            Post Ad
+          </Text>
         </View>
 
-        {renderTab('profile', sideTabs[2])}
+        {/* Right Hand Buttons (Chats & Profile) */}
+        {renderTabByIndex(2)}
+        {renderTabByIndex(3)}
       </View>
 
       <PostAdMenu visible={postMenuOpen} onClose={() => setPostMenuOpen(false)} />
     </>
   );
 }
-
-

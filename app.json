@@ -11,8 +11,14 @@
     "ios": {
       "supportsTablet": true,
       "infoPlist": {
-        "NSLocationWhenInUseUsageDescription": "Rumo uses your location to pin ads and search nearby listings on the map."
-      }
+        "NSLocationWhenInUseUsageDescription": "Rumo uses your location to pin ads and search nearby listings on the map.",
+        "ITSAppUsesNonExemptEncryption": false
+      },
+      "config": {
+        "googleMapsApiKey": "AIzaSyDl5yUDSYBRiZq7qxKQ09U6bG5UZiETKHM"
+      },
+      "bundleIdentifier": "com.appMojo.Rumo",
+      "googleServicesFile": "./GoogleService-Info.plist"
     },
     "android": {
       "adaptiveIcon": {
@@ -22,7 +28,18 @@
         "monochromeImage": "./assets/images/android-icon-monochrome.png"
       },
       "edgeToEdgeEnabled": true,
-      "predictiveBackGestureEnabled": false
+      "predictiveBackGestureEnabled": false,
+      "permissions": [
+        "android.permission.ACCESS_COARSE_LOCATION",
+        "android.permission.ACCESS_FINE_LOCATION"
+      ],
+      "package": "com.appMojo.Rumo",
+      "googleServicesFile": "./google-services.json",
+      "config": {
+        "googleMaps": {
+          "apiKey": "AIzaSyDl5yUDSYBRiZq7qxKQ09U6bG5UZiETKHM"
+        }
+      }
     },
     "web": {
       "output": "static",
@@ -47,14 +64,22 @@
             "backgroundColor": "#000000"
           }
         }
-      ]
+      ],
+      "@react-native-firebase/app",
+      "@react-native-firebase/auth",
+      "@react-native-firebase/app-check"
     ],
     "experiments": {
       "typedRoutes": true,
       "reactCompiler": true
     },
-    "runtimeVersion": {
-      "policy": "appVersion"
-    }
+    "runtimeVersion": "1.0.0",
+    "extra": {
+      "router": {},
+      "eas": {
+        "projectId": "33ef309c-a3b5-45ff-9869-27aaa8da4e1b"
+      }
+    },
+    "owner": "princy101"
   }
 }

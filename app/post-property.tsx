@@ -100,7 +100,7 @@ export default function PostPropertyScreen() {
       const { data: { user } } = await supabase.auth.getUser();
       if (!user) {
         Alert.alert('Error', 'You must be logged in to post an ad.');
-        router.push('/auth/login');
+        router.push('/auth');
         return;
       }
 

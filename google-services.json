@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "105625348066",
+    "project_id": "rumo-98671",
+    "storage_bucket": "rumo-98671.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:105625348066:android:24344d5a0888f31e2e3bbb",
+        "android_client_info": {
+          "package_name": "com.appMojo.Rumo"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCxgctgoCg-UC0iad6RnMIiXG42PAvxkPk"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
